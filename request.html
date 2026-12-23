@@ -12,11 +12,11 @@
   <div class="sheet">
     <h1>PURCHASE REQUEST</h1>
     <div class="grid">
-      <div><label for="entity">Entity name</label><input id="entity" value="DAR"></div>
-      <div><label for="fund">Fund cluster</label><input id="fund" value="SPLIT Fund"></div>
-      <div><label for="office">Office/Section</label><input id="office" value="LTID"></div>
+      <div><label for="entity">Entity name</label><input id="entity" placeholder="Select or type"></div>
+      <div><label for="fund">Fund cluster</label><input id="fund" placeholder="Select or type"></div>
+      <div><label for="office">Office/Section</label><input id="office" placeholder="Select or type"></div>
       <div><label for="prno">Control No.</label><input id="prno"></div>
-      <div><label for="rcc">Responsibility center code</label><input id="rcc" value="04-001-05-00057-2018"></div>
+      <div><label for="rcc">Responsibility center code</label><input id="rcc" placeholder="Select or type"></div>
       <div><label for="date">Date</label><input id="date" type="date"></div>
     </div>
     <div class="tw"><table>
@@ -73,12 +73,14 @@ $("submit").onclick=async()=>{
       requesterId:me.uid,requesterEmail:me.email,requesterName:me.username||uname(me.email),createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     Object.keys(FIELD).forEach(k=>add(k,$(FIELD[k]).value));
+    Object.keys(FIELD).forEach(k=>$(FIELD[k]).value="");
     $("prno").value="";$("items").innerHTML="";addRow();calc();
     $("umsg").style.color="var(--ok)";$("umsg").innerHTML='Submitted. The admin can now see this request. <a href="my-requests.html">View My Requests</a>';
     setTimeout(()=>{$("umsg").style.color="";$("umsg").textContent=""},8000);
   }catch(e){$("umsg").textContent=e.message}
 };
 start("request", async ()=>{
+  Object.keys(FIELD).forEach(k=>$(FIELD[k]).value="");
   $("date").value=new Date().toISOString().slice(0,10);$("items").innerHTML="";addRow();calc();
   // shared lists from the admin (Lists tab); fund clusters come from the cost limits
   let shared={};

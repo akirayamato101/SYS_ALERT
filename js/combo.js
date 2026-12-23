@@ -33,6 +33,7 @@ window.makeCombo=function(input,getOptions){
   btn.onmousedown=e=>{e.preventDefault(); if(ul.hidden){input.focus(); show("")} else hide()};
   input.addEventListener("input",()=>show(input.value));
   input.addEventListener("blur",hide);
+  input.addEventListener("focus",()=>{if(!input.value)show("")}); // empty box: show the options as soon as it is clicked
   input.addEventListener("keydown",e=>{
     if(e.key==="ArrowDown"){e.preventDefault(); if(ul.hidden) show(""); else mark(Math.min(active+1,items.length-1))}
     else if(e.key==="ArrowUp"&&!ul.hidden){e.preventDefault(); mark(Math.max(active-1,0))}
