@@ -19,9 +19,9 @@ let me = null, unsubs = [];
 const TABS = {
   guest: [["index.html","Sign in","login"]],
   user:  [["request.html","New Request","request"],["my-requests.html","My Requests","mine"],["account.html","Account","account"]],
-  admin: [["admin.html","Requests","admin"],["recovery.html","Recovery","recovery"],["lists.html","Lists","lists"],["reports.html","Reports","reports"],["users.html","Users","users"],["account.html","Account","account"]]
+  admin: [["track.html","Track requests","track"],["admin.html","Fund limits","admin"],["recovery.html","Recovery","recovery"],["lists.html","Lists","lists"],["reports.html","Reports","reports"],["users.html","Users","users"],["account.html","Account","account"]]
 };
-["bac","budget","accounting","pcao","paro","supply","cashier"].forEach(r=>TABS[r]=[["queue.html","My queue","queue"],["account.html","Account","account"]]);
+["bac","budget","accounting","pcao","paro","supply","cashier"].forEach(r=>TABS[r]=[["queue.html","For my action","queue"],["track.html","Track requests","track"],["reports.html","Reports","reports"],["account.html","Account","account"]]);
 const HOME = {user:"request.html", admin:"admin.html"};
 
 function showTabs(role, page){

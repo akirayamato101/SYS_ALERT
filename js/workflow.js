@@ -16,3 +16,19 @@ const STAGES={
 const stageOf=r=>r.stage||({pending:"bac",approved:"done",rejected:"returned"})[r.status];
 const mine=(r,role)=>stageOf(r)==="signing"?(role==="budget"&&!r.budgetSigned)||(role==="accounting"&&!r.accountingSigned):STAGES[stageOf(r)][1]===role;
 const trail=r=>(r.history||[]).map(h=>`${esc(h.at.slice(0,10))} ${esc(h.role)} (${esc(h.by)}): ${esc(h.action)} ${esc(h.remarks)}`).join("<br>");
+
+const ORDER=["bac","signing","pcao","paro","supply_po","ors","acct_check","delivery","billing","voucher","payment"];
+const WHO={bac:"BAC Secretariat",signing:"Budget and Accounting",pcao:"PCAO",paro:"PARO",supply_po:"Supply",ors:"Budget",acct_check:"Accounting",delivery:"Supply",billing:"Supply",voucher:"Accounting",payment:"Cashiering"};
+function where(r){
+ const s=stageOf(r);
+ if(s==="done")return "Step 13: End of transaction";
+ if(s==="returned")return "Returned: "+(r.adminNote||"");
+ const w=s==="signing"?[!r.budgetSigned&&"Budget",!r.accountingSigned&&"Accounting"].filter(Boolean).join(" and "):WHO[s];
+ const no={bac:2,signing:"3 and 4",pcao:5,paro:6,supply_po:7,ors:8,acct_check:9,delivery:10,billing:11,voucher:11,payment:12}[s];
+ return `Step ${no}: now with ${w}`;
+}
+function progress(r){
+ const s=stageOf(r),n=s==="done"?ORDER.length:ORDER.indexOf(s);
+ const cells=ORDER.map((k,i)=>`<i class="${s==="returned"?"x":i<n?"d":i===n?"c":""}" title="${STAGES[k][0]}"></i>`).join("");
+ return `<b>${esc(where(r))}</b><div class="bar">${cells}</div>`;
+}

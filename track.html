@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Track requests - Purchase Request System</title>
+<link rel="stylesheet" href="css/style.css?v=5">
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main><div class="sheet"><h2>Where is each request?</h2>
+<p>Green: finished. Orange: current step. Red: returned.</p>
+<input id="q" type="search" placeholder="Search PR No., office, requester, item or step">
+<p class="msg" id="m"></p><div id="list"></div></div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js?v=5"></script>
+<script src="js/workflow.js"></script>
+
+<script>
+let all=[];
+function render(){
+ const q=$("q").value.trim().toLowerCase();
+ const list=all.filter(r=>[r.prNo,r.office,r.requesterName,r.purpose,where(r),...r.items.map(i=>i.description)].join(" ").toLowerCase().includes(q));
+ $("list").innerHTML=list.map(r=>`<div class="card"><b>${esc(r.prNo||"No PR No. yet")}</b> · ${esc(r.office)} · ${esc(r.requesterName)} · ₱${fmt(r.total)}<br>${r.items.map(i=>esc(i.description)).join(", ")}${progress(r)}<details><summary>History</summary>${trail(r)||"No actions yet."}</details></div>`).join("")||"<p>No requests found.</p>";
+}
+$("q").oninput=render;
+start("track",()=>unsubs.push(db.collection("purchaseRequests").onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));render()},e=>$("m").textContent=e.message)));
+</script></body></html>

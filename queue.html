@@ -8,7 +8,7 @@
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
-<main><div class="sheet"><h2>Waiting for you</h2><p class="msg" id="m" role="alert"></p><div id="list"></div></div></main>
+<main><div class="sheet"><h2>Waiting for your action</h2><p>Open a request, fill in what is asked, then press the button. It moves to the next office. To see it afterwards, open <a href="track.html">Track requests</a>.</p><p class="msg" id="m" role="alert"></p><div id="list"></div></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -25,9 +25,9 @@ function render(){
  const list=all.filter(r=>mine(r,me.role));
  $("list").innerHTML=list.length?"":"<p>Nothing is waiting for you.</p>";
  list.forEach(r=>{
-  const s=stageOf(r),[label,,,btn,fields]=STAGES[s],el=document.createElement("details");
+  const s=stageOf(r),[label,,,btn,fields]=STAGES[s],el=document.createElement("details");el.className="card";
   const canReturn=s==="signing"||s==="acct_check";
-  el.innerHTML=`<summary><b>${esc(r.prNo||"No PR No. yet")}</b> · ${esc(r.office)} · ${fmt(r.total)} · ${label}</summary>
+  el.innerHTML=`<summary><b>${esc(r.prNo||"No PR No. yet")}</b> · ${esc(r.office)} · ${fmt(r.total)} · ${label}</summary>${progress(r)}
   <p>${esc(r.entity)} / ${esc(r.fundCluster)}<br>Requested by ${esc(r.requesterName)}<br>Purpose: ${esc(r.purpose)}</p>
   <ul>${r.items.map(i=>`<li>${esc(i.description)} (${esc(i.quantity)} ${esc(i.unit)} × ${fmt(i.unitCost)})</li>`).join("")}</ul>
   <p><small>${trail(r)}</small></p>

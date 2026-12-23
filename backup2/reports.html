@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports - Purchase Request System</title>
+<link rel="stylesheet" href="css/reports_style.css">
+<style>
+.dd{position:relative}
+.dd .cap{display:block;font-size:12px;color:#555;margin-bottom:2px}
+.dd summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--rule);background:#fff;color:var(--ink)}
+.dd summary::-webkit-details-marker{display:none}
+.dd summary::after{content:"▾"}
+.dd summary:focus-visible{outline:2px solid var(--hl);outline-offset:1px}
+.dd .menu{position:absolute;z-index:20;left:0;right:0;background:#fff;border:1px solid var(--rule);padding:8px}
+.dd .menu label{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin:0;padding:4px 0;cursor:pointer}
+.dd .menu input{width:auto;margin:0}
+.sheet.noprint{width:100%;max-width:none;box-sizing:border-box}
+#q{display:block;width:100%;max-width:none;box-sizing:border-box}
+#detail td{vertical-align:top}
+#detail td.desc{min-width:220px;white-space:normal;overflow-wrap:anywhere}
+#view{position:fixed;inset:0;z-index:1000;overflow:auto;background:rgba(0,0,0,.55);padding:16px}
+#view[hidden]{display:none}
+#view .bar{max-width:8.5in;margin:0 auto 10px;display:flex;justify-content:flex-end;gap:8px}
+#paper{max-width:8.5in;margin:0 auto;background:#fff;color:#000;padding:.5in;font:14px/1.3 Arial,Helvetica,sans-serif;overflow-x:auto}
+#paper table{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;color:#000}
+#paper th,#paper td{border:1px solid #000;padding:2px 4px;background:#fff;color:#000;vertical-align:top;overflow-wrap:anywhere;font-size:14px}
+#paper .title{border:1px solid #000;text-align:center;font-weight:bold;font-size:18px;padding:3px;margin-bottom:.2in}
+#paper .req{text-align:center;font-weight:bold;font-size:16px;border:1px solid #000;border-width:0 1px;padding:2px}
+#paper .info td{height:.8in;vertical-align:middle}
+#paper .items th{font-weight:normal;text-align:center;vertical-align:middle;height:.75in;border-bottom-width:3px}
+#paper .items tbody td{border-width:0 1px;text-align:center;padding:4px}
+#paper .items tbody tr:last-child td{border-bottom-width:1px}
+#paper .items td.l{text-align:left}
+#paper .items td.n{text-align:right}
+#paper .box{border:1px solid #000;border-top:0;padding:3px 4px}
+#paper .purpose{min-height:.7in}
+#paper .sign{break-inside:avoid}
+#paper .sign td{text-align:center;height:1.9in}
+#paper .sign b{display:block;text-align:left}
+#paper .line{display:block;width:80%;margin:.4in auto 0;border-bottom:1px solid #000;min-height:1.3em}
+#paper .line.short{width:45%;margin-top:.25in}
+@media print{
+  .noprint{display:none!important}
+  body.viewing>*:not(#view){display:none!important}
+  body.viewing{background:#fff}
+  body.viewing #view{position:static;padding:0;background:none;overflow:visible}
+  body.viewing #paper{max-width:none;padding:0;overflow:visible}
+}
+</style>
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main>
+  <div class="sheet noprint">
+    <h2>Filters</h2>
+    <div><label for="q">Search</label><input id="q" type="search" placeholder="Control No., requester, description, item, office or amount" autocomplete="off"></div>
+    <div class="grid">
+      <div><label for="ty">Type (UACS group)</label><select id="ty"><option value="all">All Types</option></select></div>
+      <div><label for="of">Office/Section</label><select id="of"><option value="all">All</option></select></div>
+      <div><label for="from">From date</label><input id="from" type="date"></div>
+      <div><label for="to">To date</label><input id="to" type="date"></div>
+      <div class="dd"><span class="cap">Status</span>
+        <details id="st-dd">
+          <summary id="st-text">All statuses</summary>
+          <div class="menu" role="group" aria-label="Status">
+            <label><input type="checkbox" id="st-all" checked> All statuses</label>
+            <label><input type="checkbox" name="st" value="approved" checked> Approved</label>
+            <label><input type="checkbox" name="st" value="rejected" checked> Rejected</label>
+            <label><input type="checkbox" name="st" value="pending" checked> Under Review</label>
+          </div>
+        </details>
+      </div>
+    </div>
+    <button class="btn" id="csv">Download CSV</button>
+    <button class="btn alt" id="print">Print</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><small>Requests</small><b id="s-n">0</b></div>
+    <div class="stat"><small>Total amount</small><b id="s-all">0.00</b></div>
+    <div class="stat ok"><small>Approved</small><b id="s-ok">0.00</b></div>
+    <div class="stat warn"><small>Under Review</small><b id="s-pe">0.00</b></div>
+    <div class="stat bad"><small>Rejected</small><b id="s-no">0.00</b></div>
+  </div>
+
+  <div class="cols">
+    <div class="sheet"><h2>By office/section</h2><div class="tw"><table class="list"><thead><tr><th>Office</th><th class="n">Requests</th><th class="n">Total</th></tr></thead><tbody id="by-office"></tbody></table></div></div>
+    <div class="sheet"><h2>By month</h2><div class="tw"><table class="list"><thead><tr><th>Month</th><th class="n">Requests</th><th class="n">Total</th></tr></thead><tbody id="by-month"></tbody></table></div></div>
+  </div>
+
+  <div class="sheet"><h2>Requests in this report</h2>
+    <p id="count" role="status"></p>
+    <div class="tw"><table class="list"><thead><tr><th>Control No.</th><th>Date submitted</th><th>Requested by</th><th>Office</th><th>Type</th><th>Description</th><th class="n">Amount</th><th>Status</th><th class="noprint">View</th></tr></thead><tbody id="detail"></tbody></table></div>
+  </div>
+</main>
+<div id="view" role="dialog" aria-modal="true" aria-label="Purchase request report" hidden>
+  <div class="bar noprint"><button type="button" class="btn" id="view-print">Print</button><button type="button" class="btn alt" id="view-close">Close</button></div>
+  <div id="paper"></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js?v=5"></script>
+<script src="js/uacs-data.js?v=6"></script>
+<script>
+let all=[], shown=[];
+const GROUP=Object.fromEntries(UACS_DATA.map(([code,,group])=>[code,group])); // UACS code -> group
+const LABELS={approved:"Approved",rejected:"Rejected",pending:"Under Review"};
+
+const idOf=r=>r.prNo||r.id;
+const nameOf=r=>r.requesterName||r.requestedBy||uname(r.requesterEmail)||"";
+const typeOf=r=>String(r.type||r.requestType||r.category||GROUP[r.uacsCode]||"").trim()||"Unspecified";
+const itemsOf=r=>Array.isArray(r.items)?r.items:[];
+const descOf=r=>[r.purpose||r.description,itemsOf(r).map(i=>i.description).filter(Boolean).join(", ")].filter(Boolean).join(": ");
+const amount=r=>Number(r.total)||0;
+function dateOf(r){
+  if(r.date)return r.date;
+  const d=r.createdAt&&r.createdAt.toDate?r.createdAt.toDate():null;
+  return d?new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10):"";
+}
+// Groups the stored values for display only; nothing is written back.
+function statusOf(r){
+  const v=String(r.status||"pending").trim().toLowerCase().replace(/[_-]/g," ");
+  return ["pending","under review","for review"].includes(v)?"pending":v;
+}
+function searchText(r){
+  return [r.id,r.prNo,r.requesterName,r.requestedBy,uname(r.requesterEmail),r.uacsCode,r.uacsName,r.office,r.entity,r.fundCluster,typeOf(r),
+    r.purpose,r.description,r.adminNote,dateOf(r),amount(r),fmt(amount(r)),LABELS[statusOf(r)]||r.status,
+    ...itemsOf(r).flatMap(i=>[i.description,i.unit,i.quantity,i.unitCost])].join(" ").toLowerCase();
+}
+function fill(id,values,allLabel){
+  const keep=$(id).value;
+  $(id).innerHTML=`<option value="all">${allLabel}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  $(id).value=values.includes(keep)?keep:"all";
+}
+
+["from","to","ty","of"].forEach(i=>$(i).onchange=render);
+$("q").oninput=render;
+document.querySelectorAll('input[name="st"]').forEach(c=>c.onchange=render);
+$("st-all").onchange=e=>{document.querySelectorAll('input[name="st"]').forEach(c=>c.checked=e.target.checked);render();};
+
+document.addEventListener("click",e=>{if(!e.target.closest("#st-dd"))$("st-dd").open=false;});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("st-dd").open=false;});
+
+start("reports", ()=>{
+  // No orderBy here: Firestore would silently skip records that have no createdAt.
+  unsubs.push(db.collection("purchaseRequests").onSnapshot(s=>{
+    const time=r=>r.createdAt&&r.createdAt.toMillis?r.createdAt.toMillis():(Date.parse(r.date)||0);
+    all=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).sort((a,b)=>time(b)-time(a));
+    fill("of",[...new Set(all.map(r=>r.office).filter(Boolean))].sort(),"All");
+    fill("ty",[...new Set(all.map(typeOf))].sort((a,b)=>(a==="Unspecified")-(b==="Unspecified")||a.localeCompare(b)),"All Types");
+    render();
+  }));
+});
+function group(list,keyFn){
+  const m={};list.forEach(r=>{const k=keyFn(r)||"(none)";(m[k]=m[k]||{n:0,t:0});m[k].n++;m[k].t+=amount(r)});
+  return Object.entries(m);
+}
+function render(){
+  const f=$("from").value,t=$("to").value,ty=$("ty").value,of=$("of").value;
+  const words=$("q").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const checked=[...document.querySelectorAll('input[name="st"]:checked')].map(c=>c.value);
+  const every=checked.length===3; // all ticked: also keep any other status
+  $("st-all").checked=every;
+  $("st-all").indeterminate=!every&&checked.length>0;
+  $("st-text").textContent=every?"All statuses":checked.map(v=>LABELS[v]).join(", ")||"None selected";
+  shown=all.filter(r=>{
+    const d=dateOf(r);
+    if((f&&d<f)||(t&&d>t)||(ty!=="all"&&typeOf(r)!==ty)||(of!=="all"&&r.office!==of))return false;
+    if(!every&&!checked.includes(statusOf(r)))return false;
+    const text=words.length?searchText(r):"";
+    return words.every(w=>text.includes(w));
+  });
+  const sum=s=>shown.filter(r=>statusOf(r)===s).reduce((a,r)=>a+amount(r),0);
+  $("s-n").textContent=shown.length;
+  $("s-all").textContent=fmt(shown.reduce((a,r)=>a+amount(r),0));
+  $("s-ok").textContent=fmt(sum("approved"));$("s-pe").textContent=fmt(sum("pending"));$("s-no").textContent=fmt(sum("rejected"));
+  $("count").textContent=`Showing ${shown.length} of ${all.length} requests`;
+  const tbl=(entries)=>entries.length?entries.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${fmt(v.t)}</td></tr>`).join(""):`<tr><td colspan="3">No data.</td></tr>`;
+  $("by-office").innerHTML=tbl(group(shown,r=>r.office).sort((a,b)=>b[1].t-a[1].t));
+  $("by-month").innerHTML=tbl(group(shown,r=>dateOf(r).slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])));
+  $("detail").innerHTML=shown.length?shown.map(r=>{
+    const k=statusOf(r), cls=LABELS[k]?k:"";
+    return `<tr><td>${esc(idOf(r))}</td><td>${esc(dateOf(r))}</td><td>${esc(nameOf(r))}</td><td>${esc(r.office||"")}</td><td>${esc(typeOf(r))}</td><td class="desc">${esc(descOf(r))}${r.uacsCode?`<br><small>UACS ${esc(r.uacsCode)} - ${esc(r.uacsName||"")}</small>`:""}</td><td class="n">${fmt(amount(r))}</td><td><span class="tag ${cls}">${esc(LABELS[k]||r.status)}</span></td><td class="noprint"><button type="button" class="btn alt" data-view="${esc(r.id)}">View</button></td></tr>`;
+  }).join(""):`<tr><td colspan="9">No requests match. Clear the search or change the filters.</td></tr>`;
+}
+$("print").onclick=()=>window.print();
+
+// Fill these in once; blank values print as empty lines to write on.
+const PLACE={barangay:"",city:"",province:""};
+function reportHTML(r){
+  const items=itemsOf(r);
+  const rows=items.map((i,n)=>{
+    const q=Number(i.quantity)||0, c=Number(i.unitCost)||0;
+    return `<tr><td>${n+1}</td><td>${esc(i.quantity??"")}</td><td>${esc(i.unit||"")}</td><td class="l">${esc(i.description||"")}</td><td class="n">${fmt(c)}</td><td class="n">${fmt(q*c)}</td></tr>`;
+  }).join("");
+  // Empty space that keeps the columns running down the page.
+  const filler=`<tr style="height:${Math.max(.2,5.8-items.length*.3).toFixed(2)}in">${"<td></td>".repeat(6)}</tr>`;
+  const u=(v,w)=>`<span style="display:inline-block;min-width:${w}px;border-bottom:1px solid #000">${esc(v||"")}&nbsp;</span>`;
+  return `<div class="title">PURCHASE REQUEST</div>
+  <table class="info"><colgroup><col style="width:62%"><col></colgroup><tr>
+    <td>Barangay: ${u(PLACE.barangay,120)}<br>City/Municipality: ${u(PLACE.city,80)}<br>Province: ${u(PLACE.province,130)}</td>
+    <td>P.R. No.: ${u(idOf(r),110)}<br>Date: ${u(dateOf(r),140)}</td>
+  </tr></table>
+  <div class="req">REQUISITION</div>
+  <table class="items">
+    <colgroup><col style="width:21%"><col style="width:7%"><col style="width:15%"><col style="width:30%"><col style="width:14%"><col style="width:13%"></colgroup>
+    <thead><tr><th>Item<br>Number</th><th>Qty</th><th>Unit of<br>Measurement</th><th>Item description</th><th>Estimated<br>Unit Cost</th><th>Estimated<br>Amount</th></tr></thead>
+    <tbody>${rows}${filler}</tbody>
+  </table>
+  <div class="box">Total Estimated Amount <b style="float:right">${fmt(amount(r))}</b></div>
+  <div class="box purpose">Purpose: ${esc(r.purpose||r.description||"")}</div>
+  <table class="sign"><colgroup><col style="width:63%"><col></colgroup><tr>
+    <td><b>Requested by:</b><span class="line">${esc(nameOf(r))}</span><i>Signature over Printed Name</i><br>Requesting Officer<span class="line short"></span>Date</td>
+    <td><b>Approved:</b><span class="line"></span><i>Signature over Printed Name</i><br>Punong Barangay<span class="line short"></span>Date</td>
+  </tr></table>`;
+}
+// Long bond paper size, applied only while a request is open.
+const pageStyle=document.createElement("style");
+pageStyle.textContent="@page{size:8.5in 13in;margin:.5in}";
+function closeView(){$("view").hidden=true;pageStyle.remove();document.body.classList.remove("viewing");}
+$("detail").onclick=e=>{
+  const b=e.target.closest("[data-view]");
+  const r=b&&all.find(x=>x.id===b.dataset.view);
+  if(!r)return;
+  $("paper").innerHTML=reportHTML(r);
+  $("view").hidden=false;document.head.appendChild(pageStyle);
+  document.body.classList.add("viewing");
+  $("view-print").focus();
+};
+$("view-close").onclick=closeView;
+$("view-print").onclick=()=>window.print();
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeView();});
+$("csv").onclick=()=>{
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const head=["Date submitted","Control No.","Type","Description","Entity","Fund cluster","UACS code","UACS account","Office","Requested by","Items","Total","Status","Admin note"];
+  const lines=shown.map(r=>[dateOf(r),idOf(r),typeOf(r),r.purpose||r.description,r.entity,r.fundCluster,r.uacsCode,r.uacsName,r.office,nameOf(r),itemsOf(r).map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),amount(r),LABELS[statusOf(r)]||r.status,r.adminNote].map(q).join(","));
+  const blob=new Blob(["\ufeff"+[head.map(q).join(","),...lines].join("\r\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="purchase-requests.csv";a.click();
+};
+</script>
+</body>
+</html>
