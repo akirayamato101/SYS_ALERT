@@ -17,13 +17,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/common.js?v=5"></script>
 <script src="js/workflow.js"></script>
+<script src="js/print.js"></script>
 
 <script>
 let all=[];
 function render(){
  const q=$("q").value.trim().toLowerCase();
  const list=all.filter(r=>[r.prNo,r.office,r.requesterName,r.purpose,where(r),...r.items.map(i=>i.description)].join(" ").toLowerCase().includes(q));
- $("list").innerHTML=list.map(r=>`<div class="card"><b>${esc(r.prNo||"No PR No. yet")}</b> · ${esc(r.office)} · ${esc(r.requesterName)} · ₱${fmt(r.total)}<br>${r.items.map(i=>esc(i.description)).join(", ")}${progress(r)}<details><summary>History</summary>${trail(r)||"No actions yet."}</details></div>`).join("")||"<p>No requests found.</p>";
+ $("list").innerHTML=list.map(r=>`<div class="card"><b>${esc(r.prNo||"No PR No. yet")}</b> · ${esc(r.office)} · ${esc(r.requesterName)} · ₱${fmt(r.total)}<br>${r.items.map(i=>esc(i.description)).join(", ")}${progress(r)}${prBtn(r)}<details><summary>History</summary>${trail(r)||"No actions yet."}</details></div>`).join("")||"<p>No requests found.</p>";
 }
 $("q").oninput=render;
 start("track",()=>unsubs.push(db.collection("purchaseRequests").onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));render()},e=>$("m").textContent=e.message)));

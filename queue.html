@@ -8,51 +8,68 @@
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
-<main><div class="sheet"><h2>Waiting for your action</h2><p>Open a request, fill in what is asked, then press the button. It moves to the next office. To see it afterwards, open <a href="track.html">Track requests</a>.</p><p class="msg" id="m" role="alert"></p><div id="list"></div></div></main>
+<style>.job{border-left:6px solid var(--hl)}.turn{background:var(--soft);padding:12px;margin-top:10px}.turn .btn{font-size:17px;padding:10px 26px;margin-right:8px}.turn label{margin-top:8px}.turn input[type=checkbox]{width:auto;margin-right:8px}</style>
+<main><div class="sheet job" id="job"></div><div class="stats" id="stats"></div>
+<p class="msg" id="m" role="alert"></p><h2>Your tasks</h2><div id="list"></div>
+<div class="sheet"><h2>All requests and where they are</h2><div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Office</th><th>Requested by</th><th class="n">Total</th><th>Where it is now</th></tr></thead><tbody id="every"></tbody></table></div></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/common.js?v=5"></script>
 <script src="js/workflow.js"></script>
+<script src="js/print.js"></script>
+<script src="js/app-data.js"></script>
 <script src="js/uacs-data.js?v=6"></script><script src="js/uacs-picker.js?v=6"></script>
 <script>
 let all=[],limits={};
 start("queue",()=>{
  unsubs.push(db.doc("settings/limits").onSnapshot(s=>limits=(s.data()||{}).funds||{}));
- unsubs.push(db.collection("purchaseRequests").onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>$("m").textContent=e.message));
+ unsubs.push(db.collection("purchaseRequests").onSnapshot(s=>{all=s.docs.map(d=>({id:d.id,...d.data()}));render()},e=>$("m").textContent="Cannot load requests: "+e.message+". Check that the new Firebase rules are published."));
 });
+const JOB={bac:["Step 2","Check the Annual Procurement Plan (APP), then recommend or not recommend each request."],
+budget:["Steps 3 and 8","Check funds and sign or return. Later, prepare the ORS."],
+accounting:["Steps 4, 9 and 11","Check funds, the APP and the papers. Later, sign the payment voucher."],
+pcao:["Step 5","Sign requests already signed by both Budget and Accounting."],paro:["Step 6","Give the final approval."],
+supply:["Steps 7, 10 and 11","Assign PR and PO numbers, record delivery and billing."],cashier:["Step 12","Issue the check or LDDAP-ADA."]};
+const TODO={bac:"Look for the items in the APP. Choose your recommendation.",pcao:"Review the request, then sign.",paro:"Review the request, then approve.",supply_po:"Assign the PR number, prepare the PO and list the pre-procurement documents.",ors:"Prepare the ORS and enter its number.",acct_check:"Confirm funds and papers, then sign. Return it if something is wrong.",delivery:"Serve the PO to the supplier. Enter the date the goods or services were delivered.",billing:"Get the billing statement and send it to Accounting.",voucher:"Sign the payment voucher.",payment:"Issue the check or LDDAP-ADA and enter the voucher number."};
+const box=(c,t)=>`<label><input type="checkbox" class="chk ${c}">${t}</label>`;
 function render(){
- const list=all.filter(r=>mine(r,me.role));
- $("list").innerHTML=list.length?"":"<p>Nothing is waiting for you.</p>";
+ const [step,job]=JOB[me.role],list=all.filter(r=>mine(r,me.role)),done=all.filter(r=>["done","returned"].includes(stageOf(r))).length;
+ $("job").innerHTML=`<h2>${STAFF[me.role]} dashboard · ${step}</h2>${job}`;
+ $("stats").innerHTML=[["Waiting for you",list.length],["With other offices",all.length-list.length-done],["Completed or returned",done]].map(([t,n])=>`<div class="stat"><small>${t}</small><b>${n}</b></div>`).join("");
+ $("every").innerHTML=all.map(r=>`<tr><td>${esc(r.prNo||"Not yet assigned")}</td><td>${esc(r.office)}</td><td>${esc(r.requesterName)}</td><td class="n">${fmt(r.total)}</td><td>${esc(where(r))}</td></tr>`).join("")||'<tr><td colspan="5">No requests yet.</td></tr>';
+ $("list").innerHTML=list.length?"":`<div class="card"><b>Nothing to do right now, so no form is shown.</b><br>A form and buttons appear here when a request reaches ${step.toLowerCase()}. ${all.length?"See the table below for who has each request now.":"Start by signing in as a User and submitting a New Request."}</div>`;
  list.forEach(r=>{
-  const s=stageOf(r),[label,,,btn,fields]=STAGES[s],el=document.createElement("details");el.className="card";
-  const canReturn=s==="signing"||s==="acct_check";
-  el.innerHTML=`<summary><b>${esc(r.prNo||"No PR No. yet")}</b> · ${esc(r.office)} · ${fmt(r.total)} · ${label}</summary>${progress(r)}
-  <p>${esc(r.entity)} / ${esc(r.fundCluster)}<br>Requested by ${esc(r.requesterName)}<br>Purpose: ${esc(r.purpose)}</p>
-  <ul>${r.items.map(i=>`<li>${esc(i.description)} (${esc(i.quantity)} ${esc(i.unit)} × ${fmt(i.unitCost)})</li>`).join("")}</ul>
-  <p><small>${trail(r)}</small></p>
+  const s=stageOf(r),[label,,,btn,fields]=STAGES[s],el=document.createElement("div");el.className="card";
+  const sig=s==="signing",canReturn=sig||s==="acct_check";
+  const todo=sig?(me.role==="budget"?"Check that funds are available. Choose the UACS code, then sign. If not, return it.":"Check funds and that the item is in the APP, then sign. If not, return it."):TODO[s];
+  el.innerHTML=`${progress(r)}${prBtn(r)}<p><b>${esc(r.entity)} · ${esc(r.office)} · ${esc(r.fundCluster)}</b><br>Requested by ${esc(r.requesterName)} on ${esc(r.date)}<br>Purpose: ${esc(r.purpose)}</p>
+  <div class="tw"><table class="list" style="min-width:0"><tr><th>Item</th><th>Qty</th><th class="n">Unit cost</th><th class="n">Total</th></tr>${r.items.map(i=>`<tr><td>${esc(i.description)}</td><td>${esc(i.quantity)} ${esc(i.unit)}</td><td class="n">${fmt(i.unitCost)}</td><td class="n">${fmt(i.total)}</td></tr>`).join("")}<tr><th colspan="3">Grand total</th><th class="n">${fmt(r.total)}</th></tr></table></div>
+  <p><small>${trail(r)}</small></p>${["bac","accounting","budget","pcao","paro"].includes(me.role)&&["bac","signing","pcao","paro","acct_check"].includes(s)?appCheck(r,all):""}<div class="turn"><b>Your turn: ${todo}</b>
   ${fields.map(([k,l,t])=>`<label>${l}</label>${Array.isArray(t)?`<select data-k="${k}"><option value="">Select</option>${t.map(o=>`<option>${o}</option>`).join("")}</select>`:`<input data-k="${k}" type="${t||"text"}">`}`).join("")}
-  ${s==="signing"&&me.role==="accounting"?'<label><input type="checkbox" class="app" style="width:auto"> Item is in the Annual Procurement Plan</label>':""}
-  <div class="uacs"></div><label>Remarks</label><input class="rem">
-  <p><button class="btn ok">${btn}</button> ${canReturn?'<button class="btn no">Return</button>':""}</p>`;
+  ${me.role==="accounting"&&sig?box("app","Funds are available and the item is in the APP"):""}
+  ${s==="acct_check"?box("","Funds are available")+box("","The papers are correct"):""}
+  <div class="uacs"></div><label>Remarks${canReturn?" (required if you return it)":""}</label><input class="rem"><p class="msg err"></p>
+  <button class="btn ok">${btn}</button>${canReturn?'<button class="btn no">Return</button>':""}</div>`;
   $("list").appendChild(el);
-  const pick=s==="signing"&&me.role==="budget"?uacsPicker(el.querySelector(".uacs"),()=>{}):null;
+  const pick=sig&&me.role==="budget"?uacsPicker(el.querySelector(".uacs"),()=>{}):null;
   el.querySelector(".ok").onclick=()=>act(r,el,pick,false);
   if(canReturn)el.querySelector(".no").onclick=()=>act(r,el,pick,true);
  });
 }
 async function act(r,el,pick,back){
- const s=stageOf(r),rem=el.querySelector(".rem").value.trim(),up={},say=t=>$("m").textContent=t;
+ const s=stageOf(r),rem=el.querySelector(".rem").value.trim(),up={},say=t=>el.querySelector(".err").textContent=t;
  say("");
  if(back){
   if(!rem)return say("Type the reason in Remarks.");
   Object.assign(up,{stage:"returned",status:"rejected",adminNote:rem});
  }else{
+  if([...el.querySelectorAll(".chk")].some(c=>!c.checked))return say("Tick the checks first, or return the request.");
   for(const f of el.querySelectorAll("[data-k]")){if(!f.value.trim())return say("Fill in all fields.");up[f.dataset.k]=f.value.trim()}
   up.stage=STAGES[s][2];
   if(s==="signing"){
    if(me.role==="budget"){const p=pick.get();if(!p)return say("Select the UACS code.");Object.assign(up,{budgetSigned:true,uacsCode:p[0],uacsName:p[1]})}
-   else{if(!el.querySelector(".app").checked)return say("Confirm the APP check, or return the request.");up.accountingSigned=true}
+   else up.accountingSigned=true
   }
   if(s==="paro"){
    const k=String(r.fundCluster).trim().toLowerCase(),used=all.filter(x=>x.status==="approved"&&String(x.fundCluster).trim().toLowerCase()===k).reduce((a,x)=>a+x.total,0);

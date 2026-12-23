@@ -65,7 +65,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly([
           'entity','fundCluster','office','prNo','rcc','date','items','total',
-          'status','adminNote','requesterId','requesterEmail','requesterName','createdAt','purpose','stage','history'])
+          'status','adminNote','requesterId','requesterEmail','requesterName','createdAt','purpose','stage','history','appLine'])
         && request.resource.data.requesterId == request.auth.uid
         && request.resource.data.requesterEmail.lower() == request.auth.token.email.lower()
         && request.resource.data.status == 'pending'

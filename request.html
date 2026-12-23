@@ -15,6 +15,7 @@
       <div><label for="entity">Entity name</label><input id="entity" placeholder="Select or type"></div>
       <div><label for="fund">Fund cluster</label><input id="fund" placeholder="Select or type"></div>
       <div><label for="office">Office/Section</label><input id="office" placeholder="Select or type"></div>
+      <div><label for="appline">Charge to (APP)</label><select id="appline"><option value="">Select</option><option value="CSE">Common supplies (APP-CSE)</option></select></div>
       <div><label for="purpose">Purpose</label><input id="purpose" maxlength="500"></div>
       <div><label for="rcc">Responsibility center code</label><input id="rcc" placeholder="Select or type"></div>
       <div><label for="date">Date</label><input id="date" type="date"></div>
@@ -35,6 +36,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/common.js?v=5"></script>
+<script src="js/app-data.js"></script>
 <script src="js/combo.js?v=7"></script>
 <script>
 // Suggestions for the four header boxes: the admin's shared lists, then values this person used before. People can still type anything.
@@ -45,7 +47,7 @@ const add=(k,v)=>{v=String(v||"").trim();if(v&&!OPT[k].some(x=>x.toLowerCase()==
 Object.keys(FIELD).forEach(k=>makeCombo($(FIELD[k]),()=>[...OPT[k]].sort((a,b)=>a.localeCompare(b))));
 function addRow(){
   const tr=document.createElement("tr");
-  tr.innerHTML=`<td><input class="sn" aria-label="Stock no."></td><td><input class="un" value="PAX" aria-label="Unit"></td><td><input class="ds" aria-label="Item description"></td><td><input class="qt" type="number" min="0" step="any" aria-label="Quantity"></td><td><input class="uc" type="number" min="0" step="0.01" aria-label="Unit cost"></td><td class="t">0.00</td>`;
+  tr.innerHTML=`<td><input class="sn" aria-label="Stock no."></td><td><input class="un" value="PAX" aria-label="Unit"></td><td><input class="ds" list="cse" aria-label="Item description"></td><td><input class="qt" type="number" min="0" step="any" aria-label="Quantity"></td><td><input class="uc" type="number" min="0" step="0.01" aria-label="Unit cost"></td><td class="t">0.00</td>`;
   tr.oninput=calc; $("items").appendChild(tr);
 }
 function rows(){
@@ -60,21 +62,25 @@ function calc(){
   $("grand").textContent=fmt(g);
 }
 $("addrow").onclick=addRow;
+Object.keys(APP_BUDGET).forEach(k=>$("appline").add(new Option(k,k)));
+document.body.insertAdjacentHTML("beforeend",`<datalist id="cse">${APP_CSE.map(c=>`<option value="${esc(c[0])}">`).join("")}</datalist>`);
+$("items").addEventListener("change",e=>{const a=e.target.matches(".ds")&&APP_CSE.find(c=>c[0]===e.target.value);if(a)e.target.closest("tr").querySelector(".un").value=a[1]});
 $("submit").onclick=async()=>{
   const items=rows().filter(r=>r.description&&r.quantity>0);
   if(!["entity","fund","office","rcc"].every(i=>$(i).value.trim())){$("umsg").textContent="Fill in the entity name, fund cluster, office/section and responsibility center code.";return}
+  if(!$("appline").value){$("umsg").textContent="Choose what to charge this to (APP).";return}
   if(!$("purpose").value.trim()||!items.length){$("umsg").textContent="Enter the purpose and at least one item with a quantity.";return}
   $("umsg").textContent="";
   const total=items.reduce((a,r)=>a+r.total,0);
   try{
     await db.collection("purchaseRequests").add({
-      entity:$("entity").value.trim(),fundCluster:$("fund").value.trim(),office:$("office").value.trim(),prNo:"",purpose:$("purpose").value.trim(),stage:"bac",history:[],
+      entity:$("entity").value.trim(),fundCluster:$("fund").value.trim(),office:$("office").value.trim(),prNo:"",purpose:$("purpose").value.trim(),stage:"bac",history:[],appLine:$("appline").value,
       rcc:$("rcc").value.trim(),date:$("date").value,items,total,status:"pending",adminNote:"",
       requesterId:me.uid,requesterEmail:me.email,requesterName:me.username||uname(me.email),createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     Object.keys(FIELD).forEach(k=>add(k,$(FIELD[k]).value));
     Object.keys(FIELD).forEach(k=>$(FIELD[k]).value="");
-    $("purpose").value="";$("items").innerHTML="";addRow();calc();
+    $("purpose").value="";$("appline").value="";$("items").innerHTML="";addRow();calc();
     $("umsg").style.color="var(--ok)";$("umsg").innerHTML='Submitted. It is now with the BAC Secretariat. <a href="my-requests.html">View My Requests</a>';
     setTimeout(()=>{$("umsg").style.color="";$("umsg").textContent=""},8000);
   }catch(e){$("umsg").textContent=e.message}
