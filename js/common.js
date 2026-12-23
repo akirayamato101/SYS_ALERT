@@ -19,8 +19,9 @@ let me = null, unsubs = [];
 const TABS = {
   guest: [["index.html","Sign in","login"]],
   user:  [["request.html","New Request","request"],["my-requests.html","My Requests","mine"],["account.html","Account","account"]],
-  admin: [["admin.html","Requests","admin"],["recovery.html","Recovery","recovery"],["lists.html","Lists","lists"],["reports.html","Reports","reports"],["account.html","Account","account"]]
+  admin: [["admin.html","Requests","admin"],["recovery.html","Recovery","recovery"],["lists.html","Lists","lists"],["reports.html","Reports","reports"],["users.html","Users","users"],["account.html","Account","account"]]
 };
+["bac","budget","accounting","pcao","paro","supply","cashier"].forEach(r=>TABS[r]=[["queue.html","My queue","queue"],["account.html","Account","account"]]);
 const HOME = {user:"request.html", admin:"admin.html"};
 
 function showTabs(role, page){
@@ -45,7 +46,7 @@ function start(page, onReady){
     const d = (await db.doc("users/"+u.uid).get()).data() || {};
     me = {uid:u.uid, email:u.email, username:d.username, role:d.role || "user", mustChange:!!d.mustChange};
     if(me.mustChange && page !== "account"){ location.href = "account.html"; return; }  // temporary password: change it first
-    if(!TABS[me.role].some(t => t[2] === page)){ location.href = HOME[me.role]; return; }
+    if(!TABS[me.role].some(t => t[2] === page)){ location.href = HOME[me.role] || "queue.html"; return; }
     showTabs(me.role, page);
     $("who").innerHTML = `<span>${esc(me.username || uname(me.email))} (${me.role})</span><button class="btn alt out" id="out">Sign out</button>`;
     $("out").onclick = () => auth.signOut();
